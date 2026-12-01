@@ -1,66 +1,1265 @@
-<!doctype html>
-<html>
-	<head>
-		<meta charset="utf-8" />
-		<meta
-			name="viewport"
-			content="width=device-width, initial-scale=1.0, shrink-to-fit=no"
-		/>
-		<title>Scramjet</title>
+<!DOCTYPE html>
+<html lang="en" data-theme="midnight">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Starling | Start Page</title>
+<!-- Scramjet + BareMux runtime served by starling-app -->
+<script src="/baremux/index.js"></script>
+<script src="/scramjet/scramjet.all.js"></script>
+<script src="register-sw.js"></script>
+<style>
+:root{
+  --bg:#080a14;
+  --glow:#25305f;
+  --panel:rgba(255,255,255,.06);
+  --panel-hover:rgba(255,255,255,.10);
+  --line:rgba(255,255,255,.11);
+  --text:#eef0fa;
+  --mute:#9ba1bf;
+  --accent:#8fb4ff;
+  --accent-soft:rgba(143,180,255,.16);
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+[data-theme="aurora"]{--bg:#04100e;--glow:#10483d;--accent:#7ee6bd;--accent-soft:rgba(126,230,189,.16)}
+[data-theme="ember"]{--bg:#130908;--glow:#4b2116;--accent:#ffad7b;--accent-soft:rgba(255,173,123,.16)}
 
-		<link rel="shortcut icon" content="favicon.webp" />
-	
-		<script src="/scram/scramjet.all.js"></script>
-		<script src="/baremux/index.js"></script>
-		
-		<link rel="stylesheet" href="index.css" />
-		<script src="register-sw.js" defer></script>
-		<script src="search.js" defer></script>
-		<script src="index.js" defer></script>
-	</head>
+/* Smooth View Transition circular wipe for theme switching */
+::view-transition-old(root),
+::view-transition-new(root){
+  animation:none;
+  mix-blend-mode:normal;
+}
+::view-transition-old(root){z-index:1}
+::view-transition-new(root){z-index:9999}
 
-	<body>
-		<div title="Scramjet Logo" class="flex-center logo-wrapper header-center">
-			<img class="logo" src="sj.png" alt="Scramjet" />
-			<h1>Scramjet | MW</h1>
-		</div>
-		<div class="flex-center desc left-margin">
-			<p>
-				Scramjet is an experimental interception based web proxy designed to
-				evade internet censorship, bypass arbitrary web browser restrictions and
-				innovate web proxy technologies.
-			</p>
-		</div>
+/* Glowing ring burst that rides the edge of the theme wave */
+#theme-ring{
+  position:fixed;z-index:10000;pointer-events:none;
+  border-radius:50%;
+  border:2px solid var(--accent);
+  box-shadow:0 0 28px var(--accent), inset 0 0 22px var(--accent-soft);
+  transform:translate(-50%,-50%) scale(0);
+  opacity:0;
+}
+#theme-ring.burst{
+  animation:ringBurst .68s var(--ease) forwards;
+}
+@keyframes ringBurst{
+  0%{transform:translate(-50%,-50%) scale(0);opacity:.95}
+  70%{opacity:.55}
+  100%{transform:translate(-50%,-50%) scale(1);opacity:0}
+}
 
-		<form id="sj-form" class="flex-center">
-			<input
-				id="sj-search-engine"
-				value="https://www.google.com/search?q=%s"
-				type="hidden"
-			/>
-			<input id="sj-address" type="text" placeholder="Search the web freely" />
-		</form>
-		<div class="desc left-margin">
-			<p id="sj-error"></p>
-			<pre id="sj-error-code"></pre>
-		</div>
-		<footer>
-			<div>
-				<a
-					title="The Mercury Workshop GitHub organization"
-					href="https://github.com/MercuryWorkshop"
-					>Mercury Workshop</a
-				>
-				<a
-					title="The example demo app for Scramjet"
-					href="https://github.com/MercuryWorkshop/Scramjet-Demo"
-					>GitHub</a
-				>
-				<a title="License information" href="credits.html">Credits</a>
-			</div>
-			<div>
-				<span>Scramjet &copy; MW 2025</span>
-			</div>
-		</footer>
-	</body>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  min-height:100vh;
+  background:radial-gradient(ellipse at 50% -10%,var(--glow),var(--bg) 68%) fixed,var(--bg);
+  color:var(--text);
+  font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;
+  overflow:hidden;
+  transition:background-color .45s var(--ease), color .35s var(--ease);
+}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{
+  cursor:pointer;
+  background:none;
+  border:1px solid transparent;
+  border-radius:10px;
+  padding:8px 12px;
+  transition:background .18s var(--ease), border-color .18s var(--ease), transform .14s var(--ease), opacity .18s var(--ease), color .25s var(--ease);
+}
+button:hover:not(:disabled){background:var(--panel)}
+button:active:not(:disabled){transform:scale(.96)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Sidebar */
+nav{
+  position:fixed;z-index:3;inset:0 auto 0 0;width:176px;
+  display:flex;flex-direction:column;gap:6px;padding:20px 12px;
+  border-right:1px solid var(--line);
+  background:rgba(6,8,16,.48);
+  backdrop-filter:blur(16px);
+}
+.brand{
+  font-weight:700;letter-spacing:.14em;color:var(--accent);
+  padding:2px 12px 18px;font-size:14px;
+  text-shadow:0 0 18px var(--accent-soft);
+  transition:color .35s var(--ease), text-shadow .35s var(--ease);
+}
+nav [data-view]{text-align:left;font-weight:500;color:var(--mute)}
+nav [data-view]:hover{color:var(--text)}
+nav [data-view].on{
+  background:var(--panel);border-color:var(--line);color:var(--text);
+  box-shadow:0 4px 14px rgba(0,0,0,.22);
+}
+.themes{margin-top:auto;display:flex;gap:10px;padding:0 12px}
+.themes button{
+  width:22px;height:22px;padding:0;border-radius:50%;
+  border:2px solid var(--line);
+  transition:transform .22s var(--ease), border-color .22s var(--ease), box-shadow .22s var(--ease);
+}
+.themes button:hover{transform:scale(1.18)}
+.themes button[aria-pressed="true"]{border-color:#fff;box-shadow:0 0 12px rgba(255,255,255,.45)}
+
+main{position:relative;z-index:1;margin-left:176px;height:100vh;display:flex;overflow:hidden}
+section{
+  display:none;margin:auto;width:min(600px,100%);padding:32px 16px;text-align:center;
+  animation:viewIn .28s var(--ease) both;
+}
+section.on{display:block}
+#home.on{display:flex;flex-direction:column;width:100%;height:100%;margin:0;padding:0;min-width:0;animation:none}
+[hidden]{display:none!important}
+
+@keyframes viewIn{
+  from{opacity:0;transform:translateY(8px) scale(.99)}
+  to{opacity:1;transform:none}
+}
+
+/* Brave-style Tab Bar */
+#tabbar{
+  display:flex;align-items:center;gap:6px;
+  padding:8px 10px 6px;
+  overflow-x:auto;overflow-y:hidden;
+  flex:none;
+  background:rgba(0,0,0,.24);
+  backdrop-filter:blur(12px);
+  scrollbar-width:none;
+}
+#tabbar::-webkit-scrollbar{display:none}
+
+.tab{
+  position:relative;
+  display:flex;align-items:center;gap:6px;
+  flex:0 1 200px;min-width:110px;max-width:210px;
+  height:34px;padding:0 6px 0 10px;
+  border:1px solid transparent;
+  border-radius:10px;
+  background:rgba(255,255,255,.03);
+  color:var(--mute);
+  cursor:pointer;user-select:none;
+  transform-origin:left center;
+  transition:
+    background .2s var(--ease),
+    border-color .2s var(--ease),
+    color .2s var(--ease),
+    box-shadow .2s var(--ease),
+    flex-basis .22s var(--ease),
+    max-width .22s var(--ease),
+    min-width .22s var(--ease),
+    padding .22s var(--ease),
+    margin .22s var(--ease),
+    opacity .2s var(--ease),
+    transform .22s var(--ease);
+}
+.tab.opening{animation:tabOpen .24s var(--ease) both}
+.tab.closing{
+  flex-basis:0!important;min-width:0!important;max-width:0!important;
+  padding-left:0!important;padding-right:0!important;
+  margin-left:-3px!important;margin-right:-3px!important;
+  border-width:0!important;
+  opacity:0!important;transform:scale(.82)!important;
+  pointer-events:none;overflow:hidden;
+}
+@keyframes tabOpen{
+  from{opacity:0;transform:translateY(4px) scale(.88);max-width:48px}
+  to{opacity:1;transform:none;max-width:210px}
+}
+
+.tab:hover{background:rgba(255,255,255,.075);color:var(--text)}
+.tab.on{
+  background:var(--panel-hover);
+  border-color:var(--line);
+  color:var(--text);
+  box-shadow:0 4px 14px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.08);
+}
+
+.tab-icon{
+  width:16px;height:16px;flex:none;
+  display:grid;place-items:center;
+  border-radius:4px;overflow:hidden;
+  font-size:12px;color:var(--accent);
+}
+.tab-icon img{
+  width:16px;height:16px;object-fit:contain;display:block;
+  border-radius:3px;
+}
+.tab-spinner{
+  width:13px;height:13px;
+  border:2px solid var(--line);
+  border-top-color:var(--accent);
+  border-radius:50%;
+  animation:spin .7s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.tab-title{
+  flex:1;min-width:0;
+  font-size:13px;font-weight:500;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  text-align:left;
+}
+.tab-close{
+  width:20px;height:20px;padding:0;flex:none;
+  display:grid;place-items:center;
+  border-radius:6px;font-size:14px;line-height:1;
+  color:var(--mute);opacity:.65;
+}
+.tab:hover .tab-close,.tab.on .tab-close{opacity:1}
+.tab-close:hover{background:rgba(255,255,255,.14)!important;color:#fff}
+
+#plus{
+  width:32px;height:32px;padding:0;flex:none;
+  display:grid;place-items:center;
+  border-radius:10px;font-size:18px;color:var(--mute);
+}
+#plus:hover{color:var(--text);background:var(--panel)}
+
+/* Brave-style Tab Hover Preview Tooltip */
+#tab-preview{
+  position:fixed;z-index:20;
+  pointer-events:none;
+  width:240px;padding:10px 12px;
+  border-radius:12px;
+  background:rgba(13,16,28,.94);
+  border:1px solid var(--line);
+  box-shadow:0 12px 32px rgba(0,0,0,.55);
+  backdrop-filter:blur(16px);
+  opacity:0;transform:translateY(-4px) scale(.97);
+  transition:opacity .16s var(--ease), transform .16s var(--ease);
+}
+#tab-preview.show{opacity:1;transform:translateY(0) scale(1)}
+.tp-head{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.tp-head img{width:16px;height:16px;border-radius:3px;flex:none}
+.tp-head strong{
+  font-size:13px;font-weight:600;color:var(--text);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.tp-sub{
+  font-size:11.5px;color:var(--mute);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+
+/* Address Bar + Loading Progress */
+#address{
+  position:relative;
+  display:flex;align-items:center;gap:6px;
+  padding:7px 10px;
+  border-block:1px solid var(--line);
+  background:rgba(255,255,255,.04);
+  backdrop-filter:blur(12px);
+  flex:none;
+}
+#address button{padding:6px 10px;font-size:14px}
+#address input{
+  flex:1;min-width:0;
+  background:rgba(0,0,0,.35);
+  border:1px solid var(--line);
+  border-radius:10px;padding:6px 14px;
+  font-size:13.5px;
+  transition:border-color .18s var(--ease), background .18s var(--ease), box-shadow .18s var(--ease);
+}
+#address input:focus{
+  outline:none;border-color:var(--accent);
+  background:rgba(0,0,0,.5);
+  box-shadow:0 0 0 3px var(--accent-soft);
+}
+#address button:disabled{opacity:.3;cursor:default}
+
+#loadbar{
+  position:absolute;left:0;bottom:-1px;height:2px;width:0;
+  background:linear-gradient(90deg,transparent,var(--accent),#fff);
+  opacity:0;pointer-events:none;
+  transition:width .35s var(--ease), opacity .25s ease;
+}
+#loadbar.loading{opacity:1;width:72%}
+#loadbar.done{opacity:0;width:100%}
+
+#proxy-status{
+  font-size:12px;padding:4px 10px;border-radius:999px;
+  border:1px solid var(--line);color:var(--mute);
+  white-space:nowrap;cursor:pointer;
+}
+#proxy-status.ready{color:#7ee6bd;border-color:rgba(126,230,189,.35);background:rgba(126,230,189,.08)}
+#proxy-status.warn{color:#ffd27d;border-color:rgba(255,210,125,.35);background:rgba(255,210,125,.08)}
+
+/* Stage & New Tab */
+#stage{flex:1;min-height:0;position:relative}
+#stage>*{position:absolute;inset:0;overflow:auto}
+#newtab{display:flex;animation:viewIn .28s var(--ease) both}
+#newtab>div{margin:auto;width:min(620px,100%);padding:24px 16px}
+iframe{
+  width:100%;height:100%;border:0;background:#0e111a;
+  animation:fadeIn .22s ease both;
+}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+.page{padding:32px 16px}
+.page>div{max-width:640px;margin:0 auto;text-align:left}
+.page p{color:var(--mute);margin-bottom:12px}
+.result{display:block;width:100%;text-align:left;margin-bottom:8px;border-color:var(--line)}
+.result strong{display:block;color:var(--accent)}
+.result span{color:var(--mute);font-size:13px}
+
+#clock{font-size:clamp(56px,11vw,96px);font-weight:200;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.sub{color:var(--mute);margin-bottom:28px}
+.bar{
+  display:flex;gap:6px;padding:6px;
+  background:var(--panel);border:1px solid var(--line);border-radius:16px;
+  backdrop-filter:blur(14px);
+  box-shadow:0 8px 28px rgba(0,0,0,.22);
+  transition:border-color .2s var(--ease), box-shadow .2s var(--ease);
+}
+.bar:focus-within{border-color:var(--accent);box-shadow:0 8px 28px rgba(0,0,0,.3), 0 0 0 3px var(--accent-soft)}
+.bar input{flex:1;min-width:0;background:none;border:0;outline:0;padding:8px 12px}
+select{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px}
+.solid{background:var(--accent);color:#0a0c16;font-weight:600}
+.solid:hover:not(:disabled){background:var(--accent);filter:brightness(1.1)}
+
+#links{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:28px}
+.tile{position:relative;width:92px}
+.tile a{
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+  padding:12px 6px;border-radius:14px;color:inherit;text-decoration:none;
+  overflow-wrap:anywhere;font-size:13px;
+  transition:background .18s var(--ease), transform .18s var(--ease);
+}
+.tile a:hover{background:var(--panel);transform:translateY(-2px)}
+.tile b{
+  display:grid;place-items:center;width:44px;height:44px;border-radius:12px;
+  background:var(--panel);border:1px solid var(--line);color:var(--accent);
+  font-size:19px;overflow:hidden;
+  transition:border-color .18s var(--ease), box-shadow .18s var(--ease);
+}
+.tile a:hover b{border-color:var(--accent);box-shadow:0 4px 14px var(--accent-soft)}
+.tile b img{width:24px;height:24px;border-radius:5px;object-fit:contain}
+.tile button{position:absolute;top:0;right:4px;padding:0 7px;display:none;background:var(--bg);border-color:var(--line)}
+.editing .tile button{display:block}
+.tools{margin-top:16px;color:var(--mute);font-size:13px}
+#addForm{display:none;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
+#addForm.on{display:flex;animation:viewIn .2s var(--ease) both}
+#addForm input{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+
+h2{font-weight:300;font-size:30px;margin-bottom:16px}
+textarea{
+  width:100%;height:320px;resize:vertical;
+  background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;
+}
+#time{font-size:clamp(64px,14vw,120px);font-weight:200;font-variant-numeric:tabular-nums}
+.cfg-box{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px}
+.cfg-box label{display:block;font-size:13px;color:var(--mute);margin-bottom:6px}
+.cfg-box input,.cfg-box select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.cfg-box code{color:var(--accent);font-size:13px}
+
+/* Bottom-right Live User Counter Pill */
+#online-pill{
+  position:fixed;right:14px;bottom:14px;z-index:25;
+  display:flex;align-items:center;gap:8px;
+  padding:6px 12px;border-radius:999px;
+  background:rgba(13,16,28,.82);
+  border:1px solid var(--line);
+  backdrop-filter:blur(12px);
+  box-shadow:0 6px 20px rgba(0,0,0,.4);
+  font-size:12.5px;color:var(--text);
+  user-select:none;pointer-events:none;
+}
+.online-dot{
+  width:8px;height:8px;border-radius:50%;
+  background:#7ee6bd;
+  box-shadow:0 0 8px #7ee6bd;
+  animation:pulseDot 2s ease-in-out infinite;
+}
+@keyframes pulseDot{
+  0%,100%{opacity:1;transform:scale(1)}
+  50%{opacity:.45;transform:scale(.85)}
+}
+
+@media (max-width:640px){
+  nav{inset:auto 0 0 0;width:auto;flex-direction:row;align-items:center;justify-content:center;padding:8px;border-right:0;border-top:1px solid var(--line);background:var(--bg)}
+  .brand{display:none}
+  .themes{margin:0 0 0 8px;padding:0}
+  main{margin-left:0;height:calc(100vh - 62px)}
+  #external,#proxy-status{font-size:12px}
+  #online-pill{bottom:72px;right:10px}
+}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div id="theme-ring" aria-hidden="true"></div>
+
+<nav>
+  <div class="brand">✦ STARLING</div>
+  <button data-view="home" class="on">Home</button>
+  <button data-view="notes">Notes</button>
+  <button data-view="focus">Focus</button>
+  <button data-view="settings">Backend</button>
+  <div class="themes" role="group" aria-label="Theme">
+    <button data-set="midnight" style="background:#8fb4ff" aria-label="Midnight theme"></button>
+    <button data-set="aurora" style="background:#7ee6bd" aria-label="Aurora theme"></button>
+    <button data-set="ember" style="background:#ffad7b" aria-label="Ember theme"></button>
+  </div>
+</nav>
+
+<main>
+  <section id="home" class="on">
+    <div id="tabbar" role="tablist"></div>
+    <form id="address">
+      <button type="button" id="back" aria-label="Back">←</button>
+      <button type="button" id="forward" aria-label="Forward">→</button>
+      <button type="button" id="reload" aria-label="Reload">⟳</button>
+      <input id="addr" placeholder="Search or type an address" aria-label="Address" autocomplete="off">
+      <button type="button" id="proxy-status" title="Click to configure Scramjet / Wisp Backend">Scramjet: Starting...</button>
+      <button type="button" id="external" title="Open this page in a normal browser tab">↗ Open outside</button>
+      <div id="loadbar"></div>
+    </form>
+    <div id="stage">
+      <div id="newtab"><div>
+        <div id="clock">--:--</div>
+        <p class="sub" id="greet"></p>
+        <form class="bar" id="search">
+          <input id="q" type="search" placeholder="Search with Brave or type an address" aria-label="Search" autocomplete="off">
+          <select id="engine" aria-label="Search engine">
+            <option value="brave">Brave Search</option>
+            <option value="duck">DuckDuckGo</option>
+            <option value="wiki">Wikipedia</option>
+          </select>
+          <button class="solid">Go</button>
+        </form>
+        <div id="links"></div>
+        <div class="tools">
+          <button id="add">+ Add shortcut</button>
+          <button id="edit">Edit</button>
+        </div>
+        <form id="addForm">
+          <input id="name" placeholder="Name" maxlength="20" required aria-label="Shortcut name">
+          <input id="url" placeholder="example.com" required aria-label="Shortcut address">
+          <button class="solid">Save</button>
+        </form>
+      </div></div>
+    </div>
+  </section>
+
+  <section id="notes">
+    <h2>Notes</h2>
+    <textarea id="pad" placeholder="Homework, ideas, reminders..." aria-label="Notes"></textarea>
+  </section>
+
+  <section id="focus">
+    <h2>Focus timer</h2>
+    <div id="time">25:00</div>
+    <p class="sub" id="done">25 minutes of focus, then take a break.</p>
+    <button class="solid" id="start">Start</button>
+    <button id="reset">Reset</button>
+  </section>
+
+  <section id="settings">
+    <h2>Scramjet &amp; Wisp Backend</h2>
+    <p class="sub">Configure the Wisp server and encrypted transport used by Starling.</p>
+    <form class="cfg-box" id="wisp-form">
+      <label for="wisp-input">Wisp WebSocket Endpoint URL (must start with <code>wss://</code> or <code>ws://</code>)</label>
+      <input id="wisp-input" placeholder="wss://starling-app-production.up.railway.app/wisp/" required>
+      <label for="transport-select">Encrypted Transport</label>
+      <select id="transport-select">
+        <option value="/epoxy/index.mjs">Epoxy Transport (Recommended)</option>
+        <option value="/libcurl/index.mjs">Libcurl Transport</option>
+      </select>
+      <button class="solid" type="submit">Save &amp; Reconnect</button>
+      <p id="wisp-msg" style="margin-top:10px;font-size:13px;color:var(--mute)"></p>
+    </form>
+  </section>
+</main>
+
+<!-- Brave-style hover preview card -->
+<div id="tab-preview" aria-hidden="true">
+  <div class="tp-head">
+    <img id="tp-img" alt="">
+    <strong id="tp-title"></strong>
+  </div>
+  <div class="tp-sub" id="tp-sub"></div>
+</div>
+
+<!-- Bottom-right Live User Counter -->
+<div id="online-pill" title="Active users on Starling">
+  <span class="online-dot"></span>
+  <span id="online-count">-- online</span>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+const store = {
+  get(key, fallback) {
+    try { const v = localStorage.getItem('starling:' + key); return v === null ? fallback : JSON.parse(v); }
+    catch (e) { return fallback; }
+  },
+  set(key, value) { try { localStorage.setItem('starling:' + key, JSON.stringify(value)); } catch (e) {} }
+};
+
+// Views
+function showView(viewId) {
+  $$('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === viewId));
+  $$('section').forEach(s => s.classList.toggle('on', s.id === viewId));
+}
+$$('[data-view]').forEach(button => button.onclick = () => showView(button.dataset.view));
+$('#proxy-status').onclick = () => showView('settings');
+
+// Scramjet + BareMux Wisp Initialization
+let proxyReady = false;
+let scramjet = null;
+let bareMuxConn = null;
+const proxyBadge = $('#proxy-status');
+
+const defaultWispUrl = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/wisp/';
+const savedWisp = localStorage.getItem('starling:wisp_url') || defaultWispUrl;
+const savedTransport = localStorage.getItem('starling:transport') || '/epoxy/index.mjs';
+
+$('#wisp-input').value = savedWisp;
+$('#transport-select').value = savedTransport;
+
+$('#wisp-form').onsubmit = async e => {
+  e.preventDefault();
+  let val = $('#wisp-input').value.trim();
+  if (!val.endsWith('/')) val += '/';
+  const transport = $('#transport-select').value;
+  localStorage.setItem('starling:wisp_url', val);
+  localStorage.setItem('starling:transport', transport);
+  $('#wisp-msg').textContent = 'Updating Wisp transport and reloading...';
+  try {
+    if (bareMuxConn) {
+      await bareMuxConn.setTransport(transport, [{ wisp: val }]);
+    }
+  } catch (err) {}
+  location.reload();
+};
+
+async function initScramjet() {
+  if (location.protocol === 'file:') {
+    proxyBadge.textContent = 'Scramjet: Needs HTTP/S';
+    proxyBadge.classList.add('warn');
+    return false;
+  }
+  try {
+    // 1. Register Scramjet Service Worker
+    if (typeof registerSW === 'function') {
+      await registerSW();
+    } else if ('serviceWorker' in navigator) {
+      await navigator.serviceWorker.register('/sw.js');
+    }
+
+    // 2. Initialize ScramjetController
+    const ScramjetCtrl = window.ScramjetController
+      || (typeof $scramjetLoadController === 'function' ? $scramjetLoadController().ScramjetController : null);
+
+    if (!ScramjetCtrl) {
+      proxyBadge.textContent = 'Scramjet: Script missing';
+      proxyBadge.classList.add('warn');
+      return false;
+    }
+
+    scramjet = new ScramjetCtrl({
+      files: {
+        wasm: '/scramjet/scramjet.wasm.wasm',
+        worker: '/scramjet/scramjet.worker.js',
+        client: '/scramjet/scramjet.client.js',
+        shared: '/scramjet/scramjet.shared.js',
+        sync: '/scramjet/scramjet.sync.js',
+      },
+    });
+    await scramjet.init();
+
+    // 3. Connect BareMux to the Wisp server over Epoxy / Libcurl
+    if (typeof BareMux !== 'undefined' && BareMux.BareMuxConnection) {
+      bareMuxConn = new BareMux.BareMuxConnection('/baremux/worker.js');
+      const wispUrl = localStorage.getItem('starling:wisp_url') || defaultWispUrl;
+      const transport = localStorage.getItem('starling:transport') || '/epoxy/index.mjs';
+      try {
+        await bareMuxConn.setTransport(transport, [{ wisp: wispUrl }]);
+      } catch (err) {
+        // Fallback to Libcurl if Epoxy fails to initialize
+        await bareMuxConn.setTransport('/libcurl/index.mjs', [{ wisp: wispUrl }]);
+      }
+    }
+
+    proxyReady = true;
+    proxyBadge.textContent = 'Scramjet: Ready';
+    proxyBadge.classList.remove('warn');
+    proxyBadge.classList.add('ready');
+    return true;
+  } catch (err) {
+    console.warn('Scramjet initialization failed:', err);
+    proxyBadge.textContent = 'Scramjet: Error';
+    proxyBadge.classList.add('warn');
+    return false;
+  }
+}
+const proxyInitPromise = initScramjet();
+
+function toProxiedUrl(targetUrl) {
+  if (scramjet && typeof scramjet.encodeUrl === 'function') {
+    return scramjet.encodeUrl(targetUrl);
+  }
+  return '/scramjet/' + encodeURIComponent(targetUrl);
+}
+
+// Themes with circular wave reveal + glowing shockwave ring
+const themeAccents = {
+  midnight: '#8fb4ff',
+  aurora: '#7ee6bd',
+  ember: '#ffad7b'
+};
+
+function applyTheme(name) {
+  document.documentElement.dataset.theme = name;
+  $$('[data-set]').forEach(b => b.setAttribute('aria-pressed', b.dataset.set === name));
+  store.set('theme', name);
+}
+
+function setTheme(name, triggerBtn) {
+  const current = document.documentElement.dataset.theme;
+  if (!triggerBtn || current === name || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    applyTheme(name);
+    return;
+  }
+
+  const rect = triggerBtn.getBoundingClientRect();
+  const x = rect.left + rect.width / 2;
+  const y = rect.top + rect.height / 2;
+  const maxRadius = Math.hypot(
+    Math.max(x, innerWidth - x),
+    Math.max(y, innerHeight - y)
+  );
+
+  // Fire the glowing ring wave from the clicked theme button
+  const ring = $('#theme-ring');
+  const diameter = maxRadius * 2;
+  ring.style.left = x + 'px';
+  ring.style.top = y + 'px';
+  ring.style.width = diameter + 'px';
+  ring.style.height = diameter + 'px';
+  ring.style.borderColor = themeAccents[name] || '#8fb4ff';
+  ring.classList.remove('burst');
+  void ring.offsetWidth;
+  ring.classList.add('burst');
+
+  // Use native View Transitions API (supported in Brave/Chrome) for a true circular reveal wave
+  if (typeof document.startViewTransition === 'function') {
+    const transition = document.startViewTransition(() => applyTheme(name));
+    transition.ready.then(() => {
+      document.documentElement.animate(
+        {
+          clipPath: [
+            `circle(0px at ${x}px ${y}px)`,
+            `circle(${maxRadius}px at ${x}px ${y}px)`
+          ]
+        },
+        {
+          duration: 620,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          pseudoElement: '::view-transition-new(root)'
+        }
+      );
+    }).catch(() => {});
+  } else {
+    applyTheme(name);
+  }
+}
+
+$$('[data-set]').forEach(b => b.onclick = () => setTheme(b.dataset.set, b));
+applyTheme(store.get('theme', 'midnight'));
+
+// Clock
+function tick() {
+  const now = new Date(), h = now.getHours();
+  $('#clock').textContent = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const hello = h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  $('#greet').textContent = hello + ' · ' + now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+tick();
+setInterval(tick, 1000);
+
+// Clean Brave-style site name & favicon helpers
+const knownBrands = {
+  'brave': 'Brave Search', 'geforcenow': 'GeForce NOW', 'nvidia': 'NVIDIA',
+  'google': 'Google', 'youtube': 'YouTube', 'github': 'GitHub',
+  'wikipedia': 'Wikipedia', 'discord': 'Discord', 'reddit': 'Reddit',
+  'duckduckgo': 'DuckDuckGo', 'netflix': 'Netflix', 'twitch': 'Twitch',
+  'spotify': 'Spotify', 'instagram': 'Instagram', 'x': 'X', 'twitter': 'Twitter'
+};
+
+function cleanSiteName(rawUrl) {
+  try {
+    let host = new URL(rawUrl).hostname.replace(/^www\./i, '');
+    if (host === 'search.brave.com') return 'Brave Search';
+    if (host === 'play.geforcenow.com') return 'GeForce NOW';
+    const parts = host.split('.');
+    let brand = parts.length >= 2 ? parts[parts.length - 2] : parts[0];
+    if (['co', 'com', 'org', 'net', 'gov', 'edu'].includes(brand) && parts.length >= 3) {
+      brand = parts[parts.length - 3];
+    }
+    return knownBrands[brand.toLowerCase()] || brand;
+  } catch (e) {
+    return rawUrl;
+  }
+}
+
+function faviconUrlFor(rawUrl) {
+  try {
+    const host = new URL(rawUrl).hostname;
+    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=32`;
+  } catch (e) {
+    return '';
+  }
+}
+
+function cleanDomain(rawUrl) {
+  try { return new URL(rawUrl).hostname.replace(/^www\./i, ''); }
+  catch (e) { return rawUrl; }
+}
+
+// Search and tabs (Brave Search default to avoid Google reCAPTCHA loops)
+const engines = {
+  brave: 'https://search.brave.com/search?q=',
+  duck: 'https://duckduckgo.com/?q='
+};
+const engineLabels = {
+  brave: 'Brave Search',
+  duck: 'DuckDuckGo',
+  wiki: 'Wikipedia'
+};
+const looksLikeAddress = text => /^[^\s\/]+\.[a-z]{2,}(\/\S*)?$/i.test(text);
+if (!['brave', 'duck', 'wiki'].includes(store.get('engine', 'brave'))) store.set('engine', 'brave');
+$('#engine').value = store.get('engine', 'brave');
+$('#engine').onchange = e => store.set('engine', e.target.value);
+
+let tabs = [], active = null, nextTabId = 1;
+const entryOf = tab => tab.history[tab.index];
+
+function labelOf(entry) {
+  if (!entry) return 'New Tab';
+  if (entry.query) return entry.query;
+  return entry.title || cleanSiteName(entry.url);
+}
+
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function toEntry(text) {
+  const address = /^https?:\/\//i.test(text) ? text : looksLikeAddress(text) ? 'https://' + text : null;
+  if (address && URL.canParse(address)) return { url: address, title: cleanSiteName(address), pageTitle: '' };
+  const engine = $('#engine').value;
+  if (engine === 'wiki') return { query: text };
+  const url = engines[engine] + encodeURIComponent(text);
+  const label = engineLabels[engine] || engine;
+  return { url, title: label, pageTitle: text + ' - ' + label };
+}
+
+function openOutside(url) {
+  window.open(proxyReady ? toProxiedUrl(url) : url, '_blank', 'noopener,noreferrer');
+}
+const urlOf = entry => entry.url || 'https://en.wikipedia.org/w/index.php?search=' + encodeURIComponent(entry.query);
+
+function setLoadBar(state) {
+  const bar = $('#loadbar');
+  bar.classList.remove('loading', 'done');
+  if (state === 'loading') {
+    void bar.offsetWidth;
+    bar.classList.add('loading');
+  } else if (state === 'done') {
+    bar.classList.add('done');
+  }
+}
+
+// Brave-style hover preview tooltip
+let previewTimer = null;
+const previewBox = $('#tab-preview');
+function showPreview(tab, anchorEl) {
+  const entry = entryOf(tab);
+  if (!entry) return hidePreview();
+  const rect = anchorEl.getBoundingClientRect();
+  const titleText = entry.pageTitle || labelOf(entry);
+  const subText = entry.query ? 'Wikipedia Search' : cleanDomain(entry.url);
+  const iconSrc = entry.query ? 'https://www.google.com/s2/favicons?domain=en.wikipedia.org&sz=32' : faviconUrlFor(entry.url);
+
+  $('#tp-title').textContent = titleText;
+  $('#tp-sub').textContent = subText;
+  const img = $('#tp-img');
+  if (iconSrc) { img.src = iconSrc; img.hidden = false; } else { img.hidden = true; }
+
+  const left = Math.min(Math.max(8, rect.left), window.innerWidth - 252);
+  previewBox.style.left = left + 'px';
+  previewBox.style.top = (rect.bottom + 8) + 'px';
+  previewBox.classList.add('show');
+}
+function hidePreview() {
+  clearTimeout(previewTimer);
+  previewBox.classList.remove('show');
+}
+
+const IFRAME_ALLOW = 'fullscreen; autoplay; gamepad; clipboard-read; clipboard-write';
+
+function attachFrameHooks(frame, tab, entry) {
+  try {
+    const win = frame.contentWindow;
+    const doc = frame.contentDocument;
+
+    if (win && !win.__starlingHooked) {
+      win.__starlingHooked = true;
+
+      // Bridge window.opener & window.close() so OAuth popups (like NVIDIA login) can talk back
+      if (tab.openerTab && tab.openerTab.view && tab.openerTab.view.contentWindow) {
+        try {
+          Object.defineProperty(win, 'opener', {
+            configurable: true,
+            get: () => (tab.openerTab && tab.openerTab.view ? tab.openerTab.view.contentWindow : null)
+          });
+        } catch (e) {}
+        win.close = () => closeTab(tab);
+      }
+
+      win.open = (url) => {
+        if (url && url !== 'about:blank') {
+          return openInNewTab(url, entry ? entry.url : location.href, tab);
+        }
+        // Handle sites that call window.open('') then assign popup.location.href
+        addTab();
+        active.openerTab = tab;
+        const blankFrame = el('iframe');
+        blankFrame.setAttribute('allow', IFRAME_ALLOW);
+        blankFrame.allowFullscreen = true;
+        active.view = blankFrame;
+        $('#stage').append(blankFrame);
+        updateStageAndControls();
+        return blankFrame.contentWindow;
+      };
+    }
+
+    if (doc && !doc.__starlingHooked) {
+      doc.__starlingHooked = true;
+      doc.addEventListener('click', e => {
+        const link = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+        if (!link) return;
+        const targetAttr = (link.getAttribute('target') || '').toLowerCase();
+        if (targetAttr && targetAttr !== '_self') {
+          e.preventDefault();
+          e.stopPropagation();
+          openInNewTab(link.href, entry ? entry.url : location.href, tab);
+        }
+      }, true);
+
+      doc.addEventListener('submit', e => {
+        const form = e.target;
+        if (!form || !form.getAttribute) return;
+        const targetAttr = (form.getAttribute('target') || '').toLowerCase();
+        if (targetAttr && targetAttr !== '_self') {
+          form.setAttribute('target', '_self');
+        }
+      }, true);
+    }
+  } catch (e) {}
+}
+
+function frameView(tab, entry) {
+  const host = new URL(entry.url).hostname;
+  const frame = el('iframe');
+  frame.setAttribute('allow', IFRAME_ALLOW);
+  frame.allowFullscreen = true;
+  frame.title = host;
+
+  tab.loading = true;
+  if (tab === active) setLoadBar('loading');
+  updateTabVisual(tab);
+
+  proxyInitPromise.then(() => {
+    frame.src = toProxiedUrl(entry.url);
+  });
+
+  frame.addEventListener('load', () => {
+    tab.loading = false;
+    if (tab === active) setLoadBar('done');
+    try {
+      const loc = frame.contentWindow.location.href;
+      const decoded = decodeIfProxied(loc, entry.url);
+      if (decoded && decoded !== loc && /^https?:\/\//i.test(decoded)) {
+        entry.url = decoded;
+        entry.title = cleanSiteName(decoded);
+        if (tab === active) $('#addr').value = decoded;
+      }
+      const docTitle = frame.contentDocument && frame.contentDocument.title ? frame.contentDocument.title.trim() : '';
+      if (docTitle && !/^https?:\/\//i.test(docTitle)) {
+        entry.pageTitle = docTitle;
+      }
+    } catch (e) {}
+
+    attachFrameHooks(frame, tab, entry);
+    updateTabVisual(tab);
+  });
+
+  return frame;
+}
+
+function wikiView(query) {
+  const view = el('div', '', 'page'), box = el('div'), status = el('p', 'Searching...');
+  box.append(el('h2', 'Wikipedia: ' + query), status);
+  view.append(box);
+  const params = new URLSearchParams({ action: 'query', list: 'search', srsearch: query, srlimit: 15, format: 'json', origin: '*' });
+  fetch('https://en.wikipedia.org/w/api.php?' + params)
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(data => {
+      const found = data.query.search;
+      status.textContent = found.length ? '' : 'No results.';
+      for (const item of found) {
+        const button = el('button', '', 'result');
+        const snippet = new DOMParser().parseFromString(item.snippet, 'text/html').body.textContent;
+        button.append(el('strong', item.title), el('span', snippet));
+        button.onclick = () => navigate({ url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(item.title.replaceAll(' ', '_')), title: 'Wikipedia', pageTitle: item.title });
+        box.append(button);
+      }
+    })
+    .catch(() => { status.textContent = 'Could not load results. Check your connection and press reload.'; });
+  return view;
+}
+
+function load(tab) {
+  const entry = entryOf(tab);
+  if (tab.view) tab.view.remove();
+  tab.loading = false;
+  tab.view = entry ? (entry.query ? wikiView(entry.query) : frameView(tab, entry)) : null;
+  if (tab.view) $('#stage').append(tab.view);
+  updateStageAndControls();
+  updateTabVisual(tab);
+}
+
+function navigate(entry) {
+  active.history.splice(active.index + 1, Infinity, entry);
+  active.index++;
+  load(active);
+}
+
+function buildTabElement(tab) {
+  const item = el('div', '', 'tab opening');
+  item.dataset.id = tab.id;
+  item.setAttribute('role', 'tab');
+
+  const iconBox = el('span', '', 'tab-icon');
+  const titleSpan = el('span', '', 'tab-title');
+  const closeBtn = el('button', '×', 'tab-close');
+  closeBtn.type = 'button';
+  closeBtn.setAttribute('aria-label', 'Close tab');
+
+  item.onclick = () => {
+    if (tab.closing) return;
+    active = tab;
+    syncActiveTabClasses();
+    updateStageAndControls();
+  };
+
+  closeBtn.onclick = e => {
+    e.stopPropagation();
+    closeTab(tab);
+  };
+
+  item.onmouseenter = () => {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => showPreview(tab, item), 320);
+  };
+  item.onmouseleave = hidePreview;
+
+  item.addEventListener('animationend', () => item.classList.remove('opening'), { once: true });
+
+  item.append(iconBox, titleSpan, closeBtn);
+  tab.el = item;
+  updateTabVisual(tab);
+  return item;
+}
+
+function updateTabVisual(tab) {
+  if (!tab.el) return;
+  const entry = entryOf(tab);
+  const iconBox = tab.el.querySelector('.tab-icon');
+  const titleSpan = tab.el.querySelector('.tab-title');
+
+  titleSpan.textContent = labelOf(entry);
+
+  iconBox.replaceChildren();
+  if (tab.loading) {
+    iconBox.append(el('span', '', 'tab-spinner'));
+  } else if (!entry) {
+    iconBox.textContent = '✦';
+  } else {
+    const src = entry.query
+      ? 'https://www.google.com/s2/favicons?domain=en.wikipedia.org&sz=32'
+      : faviconUrlFor(entry.url);
+    const img = document.createElement('img');
+    img.alt = '';
+    img.src = src;
+    img.onerror = () => { iconBox.textContent = labelOf(entry).charAt(0).toUpperCase(); };
+    iconBox.append(img);
+  }
+}
+
+function syncActiveTabClasses() {
+  tabs.forEach(t => {
+    if (t.el) {
+      t.el.classList.toggle('on', t === active);
+      t.el.setAttribute('aria-selected', t === active ? 'true' : 'false');
+    }
+  });
+}
+
+function updateStageAndControls() {
+  tabs.forEach(tab => { if (tab.view) tab.view.hidden = tab !== active; });
+  const entry = active ? entryOf(active) : null;
+  const newtab = $('#newtab');
+  const wasHidden = newtab.hidden;
+  newtab.hidden = !!entry;
+  if (wasHidden && !newtab.hidden) {
+    newtab.style.animation = 'none';
+    void newtab.offsetWidth;
+    newtab.style.animation = '';
+  }
+  $('#addr').value = entry ? entry.url || entry.query : '';
+  $('#back').disabled = !active || active.index === 0;
+  $('#forward').disabled = !active || active.index === active.history.length - 1;
+  $('#reload').disabled = $('#external').disabled = !entry;
+  if (active && active.loading) setLoadBar('loading');
+  else setLoadBar('idle');
+}
+
+// Persistent "+" button at the end of #tabbar
+const plusBtn = el('button', '+');
+plusBtn.id = 'plus';
+plusBtn.type = 'button';
+plusBtn.setAttribute('aria-label', 'New tab');
+plusBtn.onclick = () => addTab();
+$('#tabbar').append(plusBtn);
+
+function addTab() {
+  const tab = { id: nextTabId++, history: [null], index: 0, view: null, el: null, loading: false, closing: false, openerTab: null };
+  tabs.push(tab);
+  active = tab;
+  const node = buildTabElement(tab);
+  $('#tabbar').insertBefore(node, plusBtn);
+  syncActiveTabClasses();
+  updateStageAndControls();
+  node.scrollIntoView({ behavior: 'smooth', inline: 'nearest' });
+}
+
+function decodeIfProxied(rawUrl, fallbackBase) {
+  try {
+    const abs = new URL(rawUrl, fallbackBase || location.href).href;
+    if (scramjet && typeof scramjet.decodeUrl === 'function') {
+      const decoded = scramjet.decodeUrl(abs);
+      if (decoded && /^https?:\/\//i.test(decoded)) return decoded;
+    }
+    const prefix = (scramjet && scramjet.config && scramjet.config.prefix) || '/scramjet/';
+    const u = new URL(abs);
+    if (u.origin === location.origin && u.pathname.startsWith(prefix)) {
+      const rest = u.pathname.slice(prefix.length) + u.search + u.hash;
+      return decodeURIComponent(rest);
+    }
+    return abs;
+  } catch (e) {
+    return rawUrl;
+  }
+}
+
+function openInNewTab(rawUrl, fallbackBase, openerTab) {
+  if (!rawUrl || rawUrl === 'about:blank') return null;
+  const target = decodeIfProxied(rawUrl, fallbackBase);
+  if (!target || !/^https?:\/\//i.test(target)) return null;
+  addTab();
+  active.openerTab = openerTab || null;
+  navigate({ url: target, title: cleanSiteName(target), pageTitle: '' });
+  return active.view && active.view.contentWindow ? active.view.contentWindow : null;
+}
+
+function closeTab(tab) {
+  if (tab.closing) return;
+  tab.closing = true;
+  hidePreview();
+
+  const i = tabs.indexOf(tab);
+  if (i === -1) return;
+
+  const remaining = tabs.filter(t => t !== tab && !t.closing);
+  if (tab === active && remaining.length) {
+    active = tabs[Math.min(i + 1, tabs.length - 1)];
+    if (active === tab || active.closing) active = remaining[remaining.length - 1];
+    syncActiveTabClasses();
+    updateStageAndControls();
+  }
+
+  if (tab.el) tab.el.classList.add('closing');
+
+  setTimeout(() => {
+    const idx = tabs.indexOf(tab);
+    if (idx !== -1) tabs.splice(idx, 1);
+    if (tab.view) tab.view.remove();
+    if (tab.el) tab.el.remove();
+    if (!tabs.length) {
+      addTab();
+    } else {
+      syncActiveTabClasses();
+      updateStageAndControls();
+    }
+  }, 210);
+}
+
+$('#search').onsubmit = e => {
+  e.preventDefault();
+  const text = $('#q').value.trim();
+  if (!text) return;
+  $('#q').value = '';
+  navigate(toEntry(text));
+};
+$('#address').onsubmit = e => {
+  e.preventDefault();
+  const text = $('#addr').value.trim();
+  if (text) navigate(toEntry(text));
+};
+$('#addr').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#address').requestSubmit(); } };
+$('#back').onclick = () => { active.index--; load(active); };
+$('#forward').onclick = () => { active.index++; load(active); };
+$('#reload').onclick = () => load(active);
+$('#external').onclick = () => openOutside(urlOf(entryOf(active)));
+addTab();
+
+// Shortcuts (Brave Search + GeForce NOW included by default)
+let links = store.get('links', [
+  { name: 'Brave Search', url: 'https://search.brave.com' },
+  { name: 'GeForce NOW', url: 'https://play.geforcenow.com' },
+  { name: 'YouTube', url: 'https://www.youtube.com' },
+  { name: 'GitHub', url: 'https://github.com' },
+  { name: 'Discord', url: 'https://discord.com/app' }
+]);
+function drawLinks() {
+  $('#links').replaceChildren(...links.map((link, i) => {
+    const tile = document.createElement('div');
+    tile.className = 'tile';
+    const a = document.createElement('a');
+    a.href = link.url;
+    a.onclick = e => { e.preventDefault(); navigate({ url: link.url, title: link.name, pageTitle: link.name }); };
+    const icon = document.createElement('b');
+    const img = document.createElement('img');
+    img.src = faviconUrlFor(link.url);
+    img.alt = '';
+    img.onerror = () => { icon.textContent = link.name.charAt(0).toUpperCase(); };
+    icon.append(img);
+    a.append(icon, link.name);
+    const remove = document.createElement('button');
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', 'Remove ' + link.name);
+    remove.onclick = () => { links.splice(i, 1); store.set('links', links); drawLinks(); };
+    tile.append(a, remove);
+    return tile;
+  }));
+}
+drawLinks();
+$('#add').onclick = () => $('#addForm').classList.toggle('on');
+$('#edit').onclick = () => {
+  const editing = $('#links').classList.toggle('editing');
+  $('#edit').textContent = editing ? 'Done' : 'Edit';
+};
+$('#addForm').onsubmit = e => {
+  e.preventDefault();
+  const name = $('#name').value.trim();
+  let url = $('#url').value.trim();
+  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+  if (!name || !URL.canParse(url)) return;
+  links.push({ name, url });
+  store.set('links', links);
+  drawLinks();
+  e.target.reset();
+  e.target.classList.remove('on');
+};
+
+// Notes
+$('#pad').value = store.get('notes', '');
+$('#pad').oninput = e => store.set('notes', e.target.value);
+
+// Focus timer
+const total = 25 * 60;
+let left = total, timer = null;
+function paintTime() {
+  $('#time').textContent = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
+}
+function pause() { clearInterval(timer); timer = null; $('#start').textContent = 'Start'; }
+$('#start').onclick = () => {
+  if (timer) return pause();
+  if (!left) left = total;
+  const end = Date.now() + left * 1000;
+  $('#start').textContent = 'Pause';
+  $('#done').textContent = 'Stay with it.';
+  timer = setInterval(() => {
+    left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+    paintTime();
+    if (!left) { pause(); $('#done').textContent = 'Time for a break.'; }
+  }, 250);
+};
+$('#reset').onclick = () => {
+  pause(); left = total; paintTime();
+  $('#done').textContent = '25 minutes of focus, then take a break.';
+};
+
+// Starfield
+const sky = $('#sky'), ctx = sky.getContext('2d');
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let stars = [];
+function paintSky(t) {
+  ctx.clearRect(0, 0, sky.width, sky.height);
+  ctx.fillStyle = '#fff';
+  for (const s of stars) {
+    ctx.globalAlpha = .4 + .35 * Math.sin(t / 900 + s.phase);
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+function resize() {
+  sky.width = innerWidth; sky.height = innerHeight;
+  stars = Array.from({ length: Math.min(160, Math.round(innerWidth * innerHeight / 8000)) }, () => ({
+    x: Math.random() * sky.width, y: Math.random() * sky.height,
+    r: Math.random() * 1.2 + .3, phase: Math.random() * 6.28
+  }));
+  paintSky(0);
+}
+addEventListener('resize', resize);
+resize();
+if (!still) requestAnimationFrame(function loop(t) { paintSky(t); requestAnimationFrame(loop); });
+
+// Live user counter heartbeat
+(function initOnlineCounter() {
+  const clientId = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
+  const countEl = $('#online-count');
+  const apiBase = 'https://starling-bare-backend-production.up.railway.app';
+
+  async function ping() {
+    try {
+      const res = await fetch(`${apiBase}/api/online?id=${encodeURIComponent(clientId)}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const n = Number(data.online) || 1;
+      countEl.textContent = `${n} ${n === 1 ? 'user' : 'users'} online`;
+    } catch (e) {}
+  }
+
+  ping();
+  setInterval(ping, 15000);
+
+  // Remove user immediately when closing the tab
+  addEventListener('pagehide', () => {
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon(`${apiBase}/api/online?id=${encodeURIComponent(clientId)}&leave=1`);
+    }
+  });
+})();
+</script>
+</body>
 </html>
