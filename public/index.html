@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>Starling | Start Page</title>
-<!-- Scramjet + BareMux runtime served by starling-app -->
+<!-- Scramjet + BareMux runtime served by starling-app (/scram/ path) -->
 <script src="/baremux/index.js"></script>
-<script src="/scramjet/scramjet.all.js"></script>
+<script src="/scram/scramjet.all.js"></script>
 <script src="register-sw.js"></script>
 <style>
 :root{
@@ -535,6 +535,16 @@ $('#wisp-form').onsubmit = async e => {
   location.reload();
 };
 
+function loadScriptOnce(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = resolve;
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
+}
+
 async function initScramjet() {
   if (location.protocol === 'file:') {
     proxyBadge.textContent = 'Scramjet: Needs HTTP/S';
@@ -542,16 +552,13 @@ async function initScramjet() {
     return false;
   }
   try {
-    // 1. Register Scramjet Service Worker
-    if (typeof registerSW === 'function') {
-      await registerSW();
-    } else if ('serviceWorker' in navigator) {
-      await navigator.serviceWorker.register('/sw.js');
+    // 1. Ensure /scram/scramjet.all.js is loaded
+    if (typeof $scramjetLoadController !== 'function' && !window.ScramjetController) {
+      await loadScriptOnce('/scram/scramjet.all.js');
     }
 
-    // 2. Initialize ScramjetController
-    const ScramjetCtrl = window.ScramjetController
-      || (typeof $scramjetLoadController === 'function' ? $scramjetLoadController().ScramjetController : null);
+    const ScramjetCtrl = (typeof $scramjetLoadController === 'function' ? $scramjetLoadController().ScramjetController : null)
+      || window.ScramjetController;
 
     if (!ScramjetCtrl) {
       proxyBadge.textContent = 'Scramjet: Script missing';
@@ -559,18 +566,24 @@ async function initScramjet() {
       return false;
     }
 
+    // 2. Initialize ScramjetController FIRST so its MessagePort channel is ready for the Service Worker
     scramjet = new ScramjetCtrl({
       files: {
-        wasm: '/scramjet/scramjet.wasm.wasm',
-        worker: '/scramjet/scramjet.worker.js',
-        client: '/scramjet/scramjet.client.js',
-        shared: '/scramjet/scramjet.shared.js',
-        sync: '/scramjet/scramjet.sync.js',
+        wasm: '/scram/scramjet.wasm.wasm',
+        all: '/scram/scramjet.all.js',
+        sync: '/scram/scramjet.sync.js',
       },
     });
     await scramjet.init();
 
-    // 3. Connect BareMux to the Wisp server over Epoxy / Libcurl
+    // 3. Register Service Worker
+    if (typeof registerSW === 'function') {
+      await registerSW();
+    } else if ('serviceWorker' in navigator) {
+      await navigator.serviceWorker.register('/sw.js');
+    }
+
+    // 4. Connect BareMux to the Wisp server over Epoxy / Libcurl
     if (typeof BareMux !== 'undefined' && BareMux.BareMuxConnection) {
       bareMuxConn = new BareMux.BareMuxConnection('/baremux/worker.js');
       const wispUrl = localStorage.getItem('starling:wisp_url') || defaultWispUrl;
@@ -578,7 +591,6 @@ async function initScramjet() {
       try {
         await bareMuxConn.setTransport(transport, [{ wisp: wispUrl }]);
       } catch (err) {
-        // Fallback to Libcurl if Epoxy fails to initialize
         await bareMuxConn.setTransport('/libcurl/index.mjs', [{ wisp: wispUrl }]);
       }
     }
